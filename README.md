@@ -1,5 +1,24 @@
 # vrc-dcc-workstation
 
+<!-- dwgx-banner:BEGIN -->
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner.svg?t=acb3c147674b" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg?t=acb3c147674b" />
+  <img src="docs/assets/banner.svg?t=acb3c147674b" width="100%" alt="vrc-dcc-workstation — VRChat DCC 工作流模板 · Blender 5.2 LTS + Unity 2022.3 · clone, handshake, bootstrap" />
+</picture>
+
+<br/>
+
+Python · NOASSERTION · ★4
+
+[DROP_ON_AGENT](https://github.com/dwgx/vrc-dcc-workstation/blob/main/docs/DROP_ON_AGENT.md) · [releases](https://github.com/dwgx/vrc-dcc-workstation/releases)
+
+</div>
+<!-- dwgx-banner:END -->
+
+
 <!-- I18N:START -->
 **English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 <!-- I18N:END -->

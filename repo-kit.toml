@@ -1,0 +1,16 @@
+# repo-kit · 本仓库的 banner 规格
+# 改这个文件，workflow 会重新渲染 docs/assets/banner*.svg 与 README 区块
+# 生成器：https://github.com/dwgx/DWGX/tree/main/repo-kit
+owner = "dwgx"
+
+[[repo]]
+name = "vrc-dcc-workstation"
+style = "seq"
+tagline = "VRChat DCC 工作流模板 · Blender 5.2 LTS + Unity 2022.3 · clone, handshake, bootstrap"
+install = "git clone https://github.com/dwgx/vrc-dcc-workstation.git && cd vrc-dcc-workstation && ./bootstrap.ps1"
+lang = "Python"
+license = "NOASSERTION"
+role = "BLENDER"
+topics = ["ai-agents", "blender", "mcp", "unity", "vrchat"]
+messages = [["clone templates", "request"], ["INIT_QUESTIONNAIRE", "reply"], ["bootstrap.ps1", "request"], ["Modular Avatar ready", "reply"], ["commit", "request"]]
+links = [{ label = "DROP_ON_AGENT", url = "https://github.com/dwgx/vrc-dcc-workstation/blob/main/docs/DROP_ON_AGENT.md" }, { label = "releases", url = "https://github.com/dwgx/vrc-dcc-workstation/releases" }]
