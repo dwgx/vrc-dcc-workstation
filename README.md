@@ -4,9 +4,9 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner.svg?t=acb3c147674b" />
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg?t=acb3c147674b" />
-  <img src="docs/assets/banner.svg?t=acb3c147674b" width="100%" alt="vrc-dcc-workstation — VRChat DCC 工作流模板 · Blender 5.2 LTS + Unity 2022.3 · clone, handshake, bootstrap" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner.svg?t=1c022d4881cf" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg?t=1c022d4881cf" />
+  <img src="docs/assets/banner.svg?t=1c022d4881cf" width="100%" alt="vrc-dcc-workstation — VRChat DCC 工作流模板 · Blender 5.2 LTS + Unity 2022.3 · clone, handshake, bootstrap" />
 </picture>
 
 <br/>
