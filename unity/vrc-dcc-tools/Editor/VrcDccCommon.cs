@@ -41,7 +41,13 @@ namespace VrcDcc.Tools.Editor
             av = null;
             if (VrcDccPolicy.IsInvalid)
                 return new ErrorResponse("POLICY_INVALID", new { error = VrcDccPolicy.InvalidReason });
+            if (p != null && p["avatar"] != null && p["root"] != null &&
+                !string.Equals(p.Value<string>("avatar"), p.Value<string>("root"), StringComparison.Ordinal))
+                return new ErrorResponse("AVATAR_ARGUMENT_CONFLICT");
             var name = AvatarName(p);
+            var configured = VrcDccPolicy.RootName;
+            if (!string.IsNullOrEmpty(configured) && !string.Equals(name, configured, StringComparison.Ordinal))
+                return new ErrorResponse("AVATAR_POLICY_MISMATCH", new { avatar = name, configured });
             if (string.IsNullOrEmpty(name))
                 return new ErrorResponse("NO_AVATAR_IDENTITY", new { hint = "Set POLICY unity_root_name or pass avatar=" });
             var hits = VrcDccIdentity.FindExactName(name);

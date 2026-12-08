@@ -222,13 +222,12 @@ namespace VrcDcc.Tools.Editor
             {
                 bindN++;
                 var path = binds[bi].path;
-                if (string.IsNullOrEmpty(path)) continue;
-                if (path.IndexOf("ThisHopefullyDoesntExist") >= 0) continue;
-                var t = FindInactive(root, path);
+                if (path == "ThisHopefullyDoesntExist") continue;
+                var pathStatus = VrcDccIdentity.ResolveAnimationPath(root, path, out var t);
                 if (t == null)
                 {
                     if (seenPath.Add(path) && miss.Count < 32)
-                        miss.Add(clip.name + " :: " + path);
+                        miss.Add(clip.name + " :: " + path + " [" + pathStatus + "]");
                     continue;
                 }
                 seenPath.Add(path);
@@ -258,22 +257,6 @@ namespace VrcDcc.Tools.Editor
             }
         }
 
-        static Transform FindInactive(Transform root, string path)
-        {
-            if (string.IsNullOrEmpty(path)) return root;
-            var parts = path.Split('/');
-            var t = root;
-            for (var pi = 0; pi < parts.Length; pi++)
-            {
-                Transform next = null;
-                for (var c = 0; c < t.childCount; c++)
-                {
-                    if (t.GetChild(c).name == parts[pi]) { next = t.GetChild(c); break; }
-                }
-                if (next == null) return null;
-                t = next;
-            }
-            return t;
-        }
+
     }
 }

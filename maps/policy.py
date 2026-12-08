@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from typing import Any
+import math
 
-from allowlist import AVATAR_PREFIX, deny_reason
+from allowlist import AVATAR_PREFIX, IMPLEMENTED_AVATAR, deny_reason
 
 SCHEMA = 1
 PLACEHOLDERS = frozenset({"", "AVATAR_ID"})
@@ -27,7 +28,7 @@ def validate_policy(folder_id: str, data: Any) -> list[str]:
     if not isinstance(data, dict):
         return ["POLICY.json must be an object"]
     schema = data.get("schema")
-    if schema != SCHEMA:
+    if type(schema) is not int or schema != SCHEMA:
         errs.append("POLICY schema must be integer %s (got %r)" % (SCHEMA, schema))
     avatar = _str_field(data, "avatar")
     if avatar is None:
@@ -39,6 +40,21 @@ def validate_policy(folder_id: str, data: Any) -> list[str]:
         errs.append("POLICY unity_root_name must be a string")
     elif root.strip() in PLACEHOLDERS:
         errs.append("POLICY unity_root_name is empty or still AVATAR_ID")
+    token = data.get("body_token")
+    if token is not None and not isinstance(token, str):
+        errs.append("POLICY body_token must be a string or null")
+    if "require_prefab_path" in data and type(data["require_prefab_path"]) is not bool:
+        errs.append("POLICY require_prefab_path must be boolean")
+    for key in ("expected_hips_y", "hips_slack"):
+        value = data.get(key)
+        if value is None and (key == "expected_hips_y" or key not in data):
+            continue
+        try:
+            valid = type(value) in (int, float) and math.isfinite(value) and abs(value) <= 3.4028234663852886e38
+        except (OverflowError, TypeError):
+            valid = False
+        if not valid or (key == "hips_slack" and value < 0):
+            errs.append("POLICY %s must be a finite Unity float%s" % (key, " >= 0" if key == "hips_slack" else ""))
     for path_key in ("nipple_smr_path", "gogo_root_path"):
         if path_key not in data or data[path_key] is None:
             continue
@@ -87,4 +103,6 @@ def validate_policy(folder_id: str, data: Any) -> list[str]:
             why = deny_reason(name)
             if why:
                 errs.append("POLICY allow_mcp_tools %r is denied (%s)" % (t, why))
+            elif name not in IMPLEMENTED_AVATAR:
+                errs.append("POLICY allow_mcp_tools %r is not implemented" % t)
     return errs

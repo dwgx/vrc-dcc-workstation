@@ -23,27 +23,13 @@ namespace VrcDcc.Tools.Editor
         public string gogo_root_path = "";
     }
 
-    [InitializeOnLoad]
     internal static class VrcDccPolicy
     {
-        const string PrefPrefix = "MCPForUnity.ToolEnabled.";
         static VrcDccPolicyData _cached;
         static string _cachedPath = "";
+        static string _cachedRaw;
         static bool _invalid;
         static string _invalidReason = "";
-
-        static VrcDccPolicy()
-        {
-            EditorApplication.delayCall += ApplyDisabledTools;
-            AssemblyReloadEvents.afterAssemblyReload += ApplyDisabledTools;
-            EditorApplication.playModeStateChanged += OnPlayMode;
-        }
-
-        static void OnPlayMode(PlayModeStateChange state)
-        {
-            if (state == PlayModeStateChange.EnteredEditMode)
-                ApplyDisabledTools();
-        }
 
         public static VrcDccPolicyData Current
         {
@@ -125,23 +111,47 @@ namespace VrcDcc.Tools.Editor
             }
         }
 
+        internal static bool TryFiniteFloat(JToken token, out float value)
+        {
+            value = 0;
+            if (token == null || (token.Type != JTokenType.Float && token.Type != JTokenType.Integer))
+                return false;
+            try { value = token.Value<float>(); }
+            catch (Exception) { return false; }
+            return !float.IsNaN(value) && !float.IsInfinity(value);
+        }
+
         public static VrcDccPolicyData Load()
         {
             var path = ResolvePath();
-            if (_cached != null && path == _cachedPath)
-                return _cached;
-            _cachedPath = path;
-            _invalid = false;
-            _invalidReason = "";
-            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+            string raw;
+            try { raw = string.IsNullOrEmpty(path) ? null : File.ReadAllText(path); }
+            catch (Exception ex)
             {
                 _cached = new VrcDccPolicyData();
+                _cachedRaw = null; _cachedPath = "";
+                _invalid=true; _invalidReason="POLICY read failed: "+ex.Message;
                 return _cached;
             }
+            if (_cached != null && path == _cachedPath && raw == _cachedRaw) return _cached;
+            _cachedPath=path; _cachedRaw=raw; _invalid=false; _invalidReason="";
+            if (raw == null) { _cached=new VrcDccPolicyData(); return _cached; }
             try
             {
-                var raw = File.ReadAllText(path);
-                var obj = JObject.Parse(raw);
+                var obj=JObject.Parse(raw,new JsonLoadSettings { DuplicatePropertyNameHandling=DuplicatePropertyNameHandling.Error });
+                if (obj["schema"]?.Type != JTokenType.Integer || obj.Value<int>("schema") != 1)
+                    throw new InvalidDataException("POLICY schema must be integer 1");
+                foreach (var key in new[]{"unity_root_name","body_token","nipple_smr_path","gogo_root_path"})
+                    if(obj[key]!=null && obj[key].Type!=JTokenType.Null && obj[key].Type!=JTokenType.String)
+                        throw new InvalidDataException("POLICY invalid string: "+key);
+                if (obj["require_prefab_path"] != null && obj["require_prefab_path"].Type != JTokenType.Boolean)
+                    throw new InvalidDataException("POLICY require_prefab_path must be boolean");
+                if (obj["expected_hips_y"] != null && obj["expected_hips_y"].Type != JTokenType.Null &&
+                    !TryFiniteFloat(obj["expected_hips_y"], out _))
+                    throw new InvalidDataException("POLICY expected_hips_y must be a finite number or null");
+                if (obj["hips_slack"] != null &&
+                    (!TryFiniteFloat(obj["hips_slack"], out var slack) || slack < 0))
+                    throw new InvalidDataException("POLICY hips_slack must be a finite nonnegative number");
                 _cached = obj.ToObject<VrcDccPolicyData>() ?? new VrcDccPolicyData();
                 if (_cached.schema != 1)
                 {
@@ -185,21 +195,8 @@ namespace VrcDcc.Tools.Editor
             return _cached;
         }
 
-        public static void ApplyDisabledTools()
-        {
-            var data = Load();
-            var tools = data != null ? data.disable_mcp_tools : null;
-            if (tools == null || tools.Length == 0)
-                return;
-            for (var i = 0; i < tools.Length; i++)
-            {
-                var name = tools[i];
-                if (string.IsNullOrEmpty(name))
-                    continue;
-                EditorPrefs.SetBool(PrefPrefix + name, false);
-            }
-        }
-
+        // Tool filtering is enforced by the station named client. Do not change
+        // EditorPrefs (shared across projects) merely because this package loads.
         static string ResolvePath()
         {
             var data = Application.dataPath;

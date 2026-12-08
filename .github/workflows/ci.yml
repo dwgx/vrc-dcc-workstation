@@ -37,6 +37,8 @@ jobs:
           python tests/test_mcp_route.py
           python tests/test_install_transaction.py
           python tests/test_hardening_entry.py
+          python tests/test_runtime_policy.py
+          python tests/test_runtime_fixture_receipt.py
       - name: Eval agent contract
         run: python scripts/eval-agent-contract.py
       - name: Public CLI regressions

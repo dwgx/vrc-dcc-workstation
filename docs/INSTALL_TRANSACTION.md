@@ -3,9 +3,11 @@
 The portable installer changes only `Packages/manifest.json` and
 `Assets/VrcDcc/POLICY.json`. It does not launch Unity, resolve packages, modify
 Editor preferences, generate a Cursor rule or publish an Avatar. The installed
-Editor package has its own lifecycle; this source update does not certify that
-lifecycle, C# compilation or runtime operation. Those remain **NOT_RUN** until
-validated in the intended isolated Editor project.
+Editor package has its own lifecycle. The DCC package itself does not start
+a provider or change EditorPrefs on import. The [synthetic Editor fixture](RUNTIME_FIXTURE.md)
+tests named handlers and a generated wardrobe against explicitly installed packages;
+it does not certify package resolution or MCP/client behavior in the owner's project.
+Those owner-project checks remain NOT_RUN until separately executed.
 
 ## Explicit identity, not the folder basename
 

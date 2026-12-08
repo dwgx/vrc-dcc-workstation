@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using VRC.SDK3.Avatars.Components;
 
 namespace VrcDcc.Tools.Editor
 {
@@ -28,20 +30,12 @@ namespace VrcDcc.Tools.Editor
         {
             var hits = new List<GameObject>();
             if (string.IsNullOrEmpty(name)) return hits;
-            var all = Object.FindObjectsOfType<Transform>(true);
-            for (var i = 0; i < all.Length; i++)
-            {
-                var t = all[i];
-                if (t == null || t.name != name) continue;
-                var go = t.gameObject;
-                if (go == null) continue;
-                var dup = false;
-                for (var j = 0; j < hits.Count; j++)
-                {
-                    if (hits[j] == go) { dup = true; break; }
-                }
-                if (!dup) hits.Add(go);
-            }
+            var scene = SceneManager.GetActiveScene();
+            if (!scene.IsValid() || !scene.isLoaded) return hits;
+            foreach (var root in scene.GetRootGameObjects())
+                foreach (var desc in root.GetComponentsInChildren<VRCAvatarDescriptor>(true))
+                    if (desc != null && desc.gameObject.name == name && !hits.Contains(desc.gameObject))
+                        hits.Add(desc.gameObject);
             return hits;
         }
 
@@ -55,44 +49,64 @@ namespace VrcDcc.Tools.Editor
             return rows;
         }
 
+        // Exact Unity animation paths; empty means the root. Never resolve a
+        // duplicate sibling by enumeration order.
+        public static string ResolveAnimationPath(Transform root, string relative, out Transform found)
+        {
+            found = null;
+            if (root == null || relative == null) return MissingPath;
+            if (relative.Length == 0) { found = root; return Ok; }
+            var t = root;
+            foreach (var part in relative.Split('/'))
+            {
+                if (part.Length == 0 || part == "." || part == "..") return BadPolicy;
+                Transform next = null;
+                for (int i=0; i<t.childCount; i++)
+                {
+                    var c=t.GetChild(i);
+                    if (c.name != part) continue;
+                    if (next != null) return Ambiguous;
+                    next=c;
+                }
+                if (next == null) return MissingPath;
+                t=next;
+            }
+            found=t;
+            return Ok;
+        }
+
         public static Transform FindRelative(Transform root, string relative)
         {
-            if (root == null || string.IsNullOrEmpty(relative)) return null;
-            var p = relative.Replace('\\', '/').Trim().Trim('/');
-            if (p.Length == 0) return null;
+            if (root == null || string.IsNullOrWhiteSpace(relative)) return null;
+            var p=relative.Replace('\\','/').Trim().Trim('/');
             if (p == root.name) return root;
-            var prefix = root.name + "/";
-            if (p.StartsWith(prefix))
-                p = p.Substring(prefix.Length);
-            return root.Find(p);
+            var prefix=root.name+"/";
+            if (p.StartsWith(prefix, System.StringComparison.Ordinal)) p=p.Substring(prefix.Length);
+            return ResolveAnimationPath(root,p,out var found)==Ok ? found : null;
         }
 
         public static Pick UniqueTransform(Transform root, string explicitPath, List<Transform> discovered)
         {
-            var cand = new List<string>();
+            var actual=new List<Transform>();
             if (discovered != null)
-            {
-                for (var i = 0; i < discovered.Count; i++)
-                {
-                    if (discovered[i] == null) continue;
-                    cand.Add(VrcDccCommon.PathOf(discovered[i]));
-                }
-            }
+                foreach (var t in discovered)
+                    if (t != null && root != null && (t == root || t.IsChildOf(root)) && !actual.Contains(t)) actual.Add(t);
+            var cand=actual.ConvertAll(VrcDccCommon.PathOf);
             if (!string.IsNullOrEmpty(explicitPath))
             {
-                var wanted = explicitPath.Trim();
-                if (wanted.Length == 0)
-                    return Result(BadPolicy, null, cand, explicitPath);
-                var t = FindRelative(root, wanted);
-                if (t == null)
-                    return Result(MissingPath, null, cand, wanted);
-                return Result(Ok, t, new List<string> { VrcDccCommon.PathOf(t) }, wanted);
+                var wanted=explicitPath.Trim();
+                if (wanted.Length == 0 || root == null) return Result(BadPolicy,null,cand,explicitPath);
+                var p=wanted.Replace('\\','/').Trim('/');
+                if (p==root.name) p="";
+                else if (p.StartsWith(root.name+"/",System.StringComparison.Ordinal)) p=p.Substring(root.name.Length+1);
+                var status=ResolveAnimationPath(root,p,out var t);
+                if (status!=Ok) return Result(status,null,cand,wanted);
+                if (!actual.Contains(t)) return Result(MissingPath,null,cand,wanted);
+                return Result(Ok,t,new List<string>{VrcDccCommon.PathOf(t)},wanted);
             }
-            if (discovered == null || discovered.Count == 0)
-                return Result(NotApplicable, null, cand, null);
-            if (discovered.Count > 1)
-                return Result(Ambiguous, null, cand, null);
-            return Result(Ok, discovered[0], cand, null);
+            if (actual.Count==0) return Result(NotApplicable,null,cand,null);
+            if (actual.Count>1) return Result(Ambiguous,null,cand,null);
+            return Result(Ok,actual[0],cand,null);
         }
 
         static Pick Result(string status, Transform t, List<string> cand, string wanted)
