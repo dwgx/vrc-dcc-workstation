@@ -284,7 +284,10 @@ def main(argv=None):
         if args.recover_lock and not args.rollback: raise RuntimeError('--recover-lock requires --rollback')
         if args.apply and args.rollback: raise RuntimeError('Choose apply or rollback, not both')
         if args.apply or args.rollback:
-            if safe_path(Path.cwd())!=safe_path(args.project):
+            # Windows shells can expand an 8.3 alias while the explicit argument
+            # retains it. Verify filesystem identity, not path spelling; both
+            # paths still pass the symlink/junction rejection first.
+            if not safe_path(Path.cwd()).samefile(safe_path(args.project)):
                 raise RuntimeError('Apply/recovery must run from the explicitly selected Avatar project directory')
         if args.rollback: result=rollback_install(args.project,args.rollback,recover_lock=args.recover_lock)
         else:

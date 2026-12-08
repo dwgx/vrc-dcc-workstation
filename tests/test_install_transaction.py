@@ -201,4 +201,25 @@ class InstallTransaction(unittest.TestCase):
         self.assertEqual(p.returncode,2,p.stderr);self.assertEqual(json.loads(p.stdout)['status'],'REFUSED')
         self.assertEqual(before,self.snapshot())
 
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows 8.3 alias regression')
+    def test_cli_same_project_short_path_alias_is_not_wrong_cwd(self):
+        import ctypes
+        buffer=ctypes.create_unicode_buffer(32768)
+        size=ctypes.windll.kernel32.GetShortPathNameW(str(self.project),buffer,len(buffer))
+        if not size or Path(buffer.value)==self.project:
+            self.skipTest('Filesystem does not generate a distinct short alias')
+        alias=Path(buffer.value)
+        self.assertTrue(alias.samefile(self.project))
+        args=[sys.executable,'-B',str(SCRIPT),'--project',str(alias),'--station',str(self.station),
+              '--avatar','fixture','--scene','Assets/fixture.unity','--root-name','Exact Root',
+              '--receipt-root',str(self.receipts),'--apply']
+        proc=subprocess.run(args,cwd=self.project,capture_output=True,text=True)
+        self.assertEqual(proc.returncode,0,proc.stdout+proc.stderr)
+        installed=json.loads(proc.stdout);self.assertEqual(installed['status'],'COMMITTED')
+        proc=subprocess.run([sys.executable,'-B',str(SCRIPT),'--project',str(alias),'--rollback',installed['receipt']],
+                            cwd=self.project,capture_output=True,text=True)
+        self.assertEqual(proc.returncode,0,proc.stdout+proc.stderr)
+        self.assertEqual(self.manifest.read_bytes(),self.original);self.assertFalse(self.policy.exists())
+
 if __name__=='__main__':unittest.main(verbosity=2)
