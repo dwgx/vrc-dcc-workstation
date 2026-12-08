@@ -1,5 +1,10 @@
 # AGENTS.md — vrc-dcc-workstation
 
+## Repair-first entry (2026-12-08)
+
+For a concrete avatar task, use [repair-first](docs/REPAIR_FIRST.md). Reuse facts and authorizations already provided; the setup questionnaire is a checklist for missing choices, not an order to ask everything again. Match the assigned role: an adviser is not a second production writer. A generated candidate is not an applied or client-accepted fix. Existing unadapted-clothing stop rules prohibit blind Unity merges; authorized adaptation may proceed through Blender with a reversible candidate.
+
+
 Authoritative entry for every AI agent (Claude Code, Codex, Cursor, Gemini CLI, Copilot, Grok).
 Read this file before initializing or driving the station.
 
@@ -108,9 +113,9 @@ When the user asks to initialize / install / set up this station:
 
 Read `README.md`, this file, `docs/WORKFLOW.md`, `manifests/tools.json`, `manifests/mcp.json`, `docs/AI_USAGE_GUIDE.md`. Detect OS, `git`, `python`/`uv`, Unity Editor, Blender, `uvx`.
 
-### Step 2 — Ask (required)
+### Step 2 — Resolve only missing choices
 
-Use `templates/INIT_QUESTIONNAIRE.md` (or `templates/i18n/<locale>/INIT_QUESTIONNAIRE.md`). Cover at least:
+Use `templates/INIT_QUESTIONNAIRE.md` (or `templates/i18n/<locale>/INIT_QUESTIONNAIRE.md`). Reuse answers and discovered facts from this task. Ask only missing consequential choices; check these fields:
 
 0. **UI language** (en / zh-CN / ja / ko) if not already obvious from chat.
 1. **Install root** (default: this clone).
@@ -165,7 +170,7 @@ Human: SDK Build & Publish
 
 Mesh / weights / visemes / CATS / armature names → Blender.
 MA Merge Armature, menus, parameters, PhysBone, FaceEmo, lilToon → Unity.
-An outfit **not adapted** to this body: stop. Unity merge will not fix weights.
+An outfit **not adapted** to this body: do not blindly merge in Unity. Route authorized fitting to a reversible Blender candidate; Unity merge does not repair skin weights.
 
 ---
 

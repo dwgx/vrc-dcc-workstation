@@ -1,5 +1,10 @@
 # AGENTS.md — vrc-dcc-workstation
 
+## 修復優先の入口（2026-12-08）
+
+具体的なアバター作業は[修復優先](docs/REPAIR_FIRST.md)を使います。既に分かっている情報や許可を再質問しないでください。設定質問票は不足項目の確認用です。助言者は二人目の本番編集者ではありません。候補生成を適用済み・実機合格と混同しないでください。未対応衣装を Unity で盲目的に結合せず、許可された適合作業は Blender の復元可能な候補で行います。
+
+
 すべての AI エージェント（Claude Code、Codex、Cursor、Gemini CLI、Copilot、Grok）の正式エントリです。初期化や操作の前に読んでください。
 
 このリポジトリは**雛形**です。Blender / Unity / VRChat のバイナリも、アバタープロジェクトも同梱しません。
@@ -102,7 +107,7 @@ VRChat SDK の **Build & Publish は人が押します**。エージェントは
 
 `README.ja.md`、本ファイル、`docs/i18n/ja/WORKFLOW.md`、`manifests/tools.json`、`manifests/mcp.json`、`docs/i18n/ja/AI_USAGE_GUIDE.md`（無ければ英語）を読む。OS、`git`、`python`/`uv`、Unity Editor、Blender、`uvx` を検出。UI 言語：会話 → `local.json` `ui_language` → OS UI → `en`。
 
-### 手順 2 — 質問（必須）
+### 手順 2 — 不足している選択のみ確認
 
 `templates/i18n/ja/INIT_QUESTIONNAIRE.md` を使う。少なくとも：
 

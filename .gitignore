@@ -42,3 +42,6 @@ skills/vrc-dcc/references/examples/one-fusion-body.md
 
 # Local regression evidence (never the public tree).
 tests/_evidence/
+
+# Private feedback and evidence; synthetic templates stay tracked.
+notes/lessons/

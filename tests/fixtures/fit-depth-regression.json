@@ -1,0 +1,31 @@
+{
+  "params": {
+    "max_strain_pct": 15.0
+  },
+  "results": [
+    {
+      "object": "example-stocking",
+      "verts": 100,
+      "status": "PASS",
+      "edge_strain_p95_pct": 2.0,
+      "edge_strain_macro_max_pct": 4.0,
+      "edge_strain_raw_max_pct": 4.0,
+      "before": {
+        "sit": {
+          "measured_verts": 100,
+          "pen_count": 4,
+          "deep_count": 0,
+          "max_depth_mm": 1.0
+        }
+      },
+      "after": {
+        "sit": {
+          "measured_verts": 100,
+          "pen_count": 2,
+          "deep_count": 1,
+          "max_depth_mm": 3.0
+        }
+      }
+    }
+  ]
+}

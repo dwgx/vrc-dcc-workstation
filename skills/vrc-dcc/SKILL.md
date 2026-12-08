@@ -18,6 +18,8 @@ Canonical after clone: this repository root. Machine paths belong in gitignored 
 
 **Scope:** this clone (`locales.json` kind `vrc-dcc-workstation`) or a named VRChat avatar Unity window. Another git root whose ask is not VRChat 改模: stop. Do not handshake, do not attach Blender/Unity MCP. Keep this skill **in this clone**; do not copy it to user-global skills.
 
+For concrete avatar tasks, load [repair-first](../../docs/REPAIR_FIRST.md) before choosing a narrow playbook. Preserve accepted features and reuse known owner decisions. Tool/report success never replaces client or owner acceptance.
+
 ## 1. Route by intent
 
 For **research, materials methodology or station maintenance**, recover
@@ -37,7 +39,7 @@ If the window cwd is a **named VRChat avatar Unity project**, or the ask is clea
 4. Pipeline: `docs/WORKFLOW.md`. Unity package URLs: `docs/UNITY.md`.
 5. Attach MCP only for a live DCC job. See [lazy-mcp.md](lazy-mcp.md). Mutation needs `unityMCP` in **this** chat’s tool list.
 6. End with `vrc-review`. Durable facts: `notes/` + `maps/<avatar>/STATE.md` + **`maps/<avatar>/REVIEW.json`** the same slice. Queue: `python maps/review.py next <avatar>`. “修好了” without Edit blendshape dump or Play stays observed. New work is **unreviewed** until a board row says otherwise.
-7. After ~100 silent MCP turns: stop and tell the owner to **new chat**. Do not re-init that window.
+7. Checkpoint when evidence stops improving, target identity changes, or context integrity is uncertain. Reuse a valid session; a call count alone is not a reason to force the owner into a new chat. Reattach only when identity/lease validation requires it.
 
 ## 2. Pipeline
 

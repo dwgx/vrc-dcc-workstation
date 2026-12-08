@@ -1,5 +1,25 @@
 # vrc-dcc-workstation
 
+## One repository URL, a bounded repair loop
+
+Start with [DROP_ON_AGENT](docs/DROP_ON_AGENT.md). For an existing avatar task,
+reuse the owner's context and follow [repair-first](docs/REPAIR_FIRST.md); do not
+repeat an installation interview or replace working features wholesale.
+
+```sh
+python -B scripts/vrc_agent_bootstrap.py --check --json
+python -B scripts/repair_review.py fit tests/fixtures/fit-depth-regression.json
+python -B scripts/repair_review.py lesson templates/LESSON.example.json
+```
+
+The synthetic bad-fit example intentionally exits **2**. The lesson example is
+metadata-only `READY_FOR_REVIEW`, not authorization or proof of an avatar fix.
+The [evolution loop](docs/AGENT_EVOLUTION.md) turns a failure into a scoped rule
+and regression test. This release does not bundle private avatar projects or
+install unreviewed local experimental solvers. Manifest versions below are
+historical defaults, not a recommendation to downgrade a working installation.
+
+
 <!-- dwgx-banner:BEGIN -->
 <div align="center">
 

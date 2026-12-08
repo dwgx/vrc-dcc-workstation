@@ -1,5 +1,8 @@
 # 把这个仓库丢给 agent
 
+2026-12-08：最新可复制入口见[统一入口](../../DROP_ON_AGENT.md)。复用已知信息，不重复问卷；[修复优先](../../REPAIR_FIRST.md)和[迭代闭环](../../AGENT_EVOLUTION.md)补充并更新下方旧流程。
+
+
 英文规范（含可复制英文提示词）：[DROP_ON_AGENT.md](../../DROP_ON_AGENT.md)。
 
 任意人 clone 后：合同读英文 `AGENTS.md`，**用主人的语言汇报**。不要抄作者机器路径。

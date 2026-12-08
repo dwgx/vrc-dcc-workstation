@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "example-worst-depth-review",
+  "status": "candidate",
+  "scope": "offline_report_semantics",
+  "trigger": "An exporter reports fewer intersections as a complete fit.",
+  "changed_behavior": "Compare every matched pose and worst penetration depth before considering promotion.",
+  "limits": "Synthetic report example only; no visual, Editor or client acceptance.",
+  "counterexample": "Four shallow intersections become two deeper ones; the candidate must not auto-promote.",
+  "regression": {
+    "test_path": "tests/test_repair_review.py",
+    "test_name": "FitReviewTests.test_fewer_points_deeper_rejected",
+    "before": "FAIL",
+    "after": "PASS"
+  },
+  "evidence": {
+    "scope": "offline_report_semantics",
+    "reference": "Synthetic test fixture; example declarations must be replaced for a real lesson."
+  },
+  "review": {
+    "decision": "approved",
+    "reviewer": "synthetic-example-not-a-real-review"
+  }
+}

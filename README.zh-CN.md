@@ -1,5 +1,23 @@
 # vrc-dcc-workstation
 
+## 一个仓库链接，能接续的改模流程
+
+把本仓库链接交给 Agent，从 [DROP_ON_AGENT](docs/DROP_ON_AGENT.md) 开始。
+已有任务走[修复优先](docs/REPAIR_FIRST.md)，先保住满意的外观、衣柜与功能；
+复用上下文，不再问一遍安装问卷。失败进入[迭代闭环](docs/AGENT_EVOLUTION.md)，
+先有反例和回归，再更新方法，不靠增加规则数量证明进步。
+
+```sh
+python -B scripts/vrc_agent_bootstrap.py --check --json
+python -B scripts/repair_review.py fit tests/fixtures/fit-depth-regression.json
+python -B scripts/repair_review.py lesson templates/LESSON.example.json
+```
+
+坏候选示例应退出 **2**；经验示例仅说明记录格式可供审阅，不证明真人验收。
+本仓库不含私人模型，不会自动安装本机未审阅的实验求解器。下文旧版本为历史默认，
+不是让 Agent 卸载或降级用户现有工具。实际工具连接、候选应用和客户端效果分别核验。
+
+
 <!-- I18N:START -->
 [English](README.md) · **简体中文** · [日本語](README.ja.md) · [한국어](README.ko.md)
 <!-- I18N:END -->
