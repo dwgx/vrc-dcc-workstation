@@ -1,5 +1,10 @@
 # AGENTS.md — vrc-dcc-workstation
 
+## 修复优先入口（2026-12-08）
+
+具体改模任务先按[修复优先](docs/REPAIR_FIRST.md)执行。复用已知信息和已给授权；安装问卷是查漏清单，不重复问已回答的问题。遵守当前指定角色，网页顾问不是第二个生产写入者。生成候选不等于已应用或实机通过。旧的“未适配衣服停止”是禁止盲目 Unity 合并；已授权的适配可以转到 Blender 制作可回滚候选。
+
+
 所有 AI agent（Claude Code、Codex、Cursor、Gemini CLI、Copilot、Grok）的权威入口。初始化或驱动本站前先读本文。
 
 本仓库是**骨架**。不分发 Blender / Unity / VRChat 二进制，也不含角色工程。
@@ -106,9 +111,9 @@ Avatar SKU / 会话限制和角色专用手册不适用于 World；沿用主人�
 
 读 `README.zh-CN.md`、本文、`docs/i18n/zh-CN/WORKFLOW.md`、`manifests/tools.json`、`manifests/mcp.json`、`docs/i18n/zh-CN/AI_USAGE_GUIDE.md`（若无则英文）。检测 OS、`git`、`python`/`uv`、Unity Editor、Blender、`uvx`。解析 UI 语言：对话 → `local.json` `ui_language` → 系统 UI → `en`。
 
-### 第 2 步 — 提问（必须）
+### 第 2 步 — 只确认缺失选择
 
-使用 `templates/i18n/zh-CN/INIT_QUESTIONNAIRE.md`。至少覆盖：
+使用 `templates/i18n/zh-CN/INIT_QUESTIONNAIRE.md`。先复用本任务已回答和已核实的信息，只询问重要缺口。核对以下字段：
 
 0. **界面语言**（en / zh-CN / ja / ko）；对话已是中文则可跳过，仍写入 `local.json` 的 `ui_language`。
 1. **安装根**（默认：本 clone）。
@@ -163,7 +168,7 @@ Unity 2022.3  --CoplayDev HTTP + named vrc_*-->  MA / 菜单 / 人审
 
 网格 / 权重 / 口型 / CATS / 骨骼名 → Blender。
 MA Merge Armature、菜单、参数、PhysBone、FaceEmo、lilToon → Unity。
-衣服**没有适配这套身体**：停止。Unity 合并修不好权重。
+衣服**没有适配这套身体**：不要盲目 Unity 合并；已授权适配转到 Blender 可回滚候选，不能把合并当成权重修复。
 
 ---
 

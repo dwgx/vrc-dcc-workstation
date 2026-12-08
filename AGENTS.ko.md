@@ -1,5 +1,10 @@
 # AGENTS.md — vrc-dcc-workstation
 
+## 복구 우선 진입점 (2026-12-08)
+
+실제 아바타 작업은 [복구 우선](docs/REPAIR_FIRST.md)을 따릅니다. 이미 알려진 정보와 허가를 다시 묻지 마세요. 설치 질문서는 빠진 선택만 확인합니다. 자문자는 두 번째 운영 편집자가 아닙니다. 후보 생성은 적용 완료나 실제 클라이언트 검증이 아닙니다. 미대응 의상을 Unity에서 무작정 병합하지 말고, 허가된 피팅은 Blender에서 복구 가능한 후보로 수행합니다.
+
+
 모든 AI 에이전트(Claude Code, Codex, Cursor, Gemini CLI, Copilot, Grok)의 공식 진입점입니다. 초기화하거나 스테이션을 다루기 전에 읽으세요.
 
 이 저장소는 **뼈대**입니다. Blender / Unity / VRChat 바이너리와 아바타 프로젝트는 포함하지 않습니다.
@@ -102,7 +107,7 @@ VRChat SDK **Build & Publish는 사람이 누릅니다**. 에이전트는 누르
 
 `README.ko.md`, 이 파일, `docs/i18n/ko/WORKFLOW.md`, `manifests/tools.json`, `manifests/mcp.json`, `docs/i18n/ko/AI_USAGE_GUIDE.md`(없으면 영어)를 읽습니다. OS, `git`, `python`/`uv`, Unity Editor, Blender, `uvx`를 탐지합니다. UI 언어: 대화 → `local.json` `ui_language` → OS UI → `en`.
 
-### 2단계 — 질문(필수)
+### 2단계 — 빠진 선택만 확인
 
 `templates/i18n/ko/INIT_QUESTIONNAIRE.md`를 사용합니다. 최소한:
 

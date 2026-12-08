@@ -27,6 +27,11 @@ jobs:
               except Exception as e:
                   ok=False; print('FAIL', f, e)
           sys.exit(0 if ok else 1)"
+      - name: Agent repair loop and preflight regressions
+        run: |
+          python tests/test_agent_bootstrap.py
+          python tests/test_repair_review.py
+          python tests/test_agent_entry.py
       - name: Eval agent contract
         run: python scripts/eval-agent-contract.py
       - name: Public CLI regressions
