@@ -20,6 +20,8 @@ install unreviewed local experimental solvers. Manifest versions below are
 historical defaults, not a recommendation to downgrade a working installation.
 
 
+Source hardening: [explicit installation and recovery](docs/INSTALL_TRANSACTION.md), strict named-tool routing, independent fit contracts, and staged/tree/history privacy checks. These improve the toolkit; no current avatar is automatically repaired or upgraded.
+
 <!-- dwgx-banner:BEGIN -->
 <div align="center">
 

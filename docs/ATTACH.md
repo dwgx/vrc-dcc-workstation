@@ -23,7 +23,7 @@ Open the **avatar Unity project** (not a home/control-plane window).
 
 1. Package Manager → Git URL for CoplayDev (`manifests/tools.json` `upm` field).
 2. Window → MCP for Unity → Start (HTTP `http://localhost:8080/mcp`).
-3. Named `vrc_*`: Unity cwd `scripts/install-vrc-dcc-tools.ps1`. Do not add VPM UnityAgent.
+3. Named `vrc_*`: inspect existing tools first. For authorized installation, use [explicit target, dry-run and rollback](INSTALL_TRANSACTION.md). Do not add a second bridge.
 4. Copy servers into that project's `.cursor/mcp.json`.
 
 Do not install official Unity MCP / Unity 6 AI Assistant into this 2022.3 project.

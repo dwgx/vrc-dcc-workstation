@@ -11,12 +11,13 @@ are ignored until the matching request id arrives.
 
 Examples:
   python maps/unity_mcp_call.py list
-  python maps/unity_mcp_call.py vrc_audit args.json --avatar <id>
+  python maps/unity_mcp_call.py vrc_audit args.json --avatar <id> --instance Name@hash16\n      --project-root <absolute path> --scene Assets/<scene>.unity
       (set VRC_DCC_JOB_HOLDER, then python maps/gate.py <id> begin <review-id>)
 """
 from __future__ import annotations
 
 import json
+import copy
 import os
 import sys
 import urllib.error
@@ -26,6 +27,8 @@ from pathlib import Path
 from allowlist import check_tool
 from gate import load_job
 from lease import require_http, resolve_holder
+from policy import validate_policy
+from mcp_route import bind_verified, local_url, routed_arguments, tool_object
 
 URL_DEFAULT = "http://127.0.0.1:8080/mcp"
 
@@ -89,7 +92,7 @@ def _unwrap(msg: dict) -> dict:
 
 
 def _post(payload: dict, session: str | None, timeout: int = 180, url: str | None = None) -> tuple[dict, str | None]:
-    target = url or mcp_url()
+    target = local_url(url or mcp_url())
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(target, data=body, method="POST")
     req.add_header("Content-Type", "application/json")
@@ -100,7 +103,12 @@ def _post(payload: dict, session: str | None, timeout: int = 180, url: str | Non
         req.add_header("Mcp-Session-Id", session)
     req_id = payload.get("id")
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        # No external proxy or redirect for the station's loopback-only client.
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                raise RuntimeError("MCP_HTTP_REDIRECT_REFUSED")
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
+        with opener.open(req, timeout=timeout) as resp:
             sid = resp.headers.get("mcp-session-id") or session
             data = resp.read()
             if not data:
@@ -170,29 +178,67 @@ def call_tool(
     avatar: str | None = None,
     holder: str = "",
     skip_lease: bool = False,
+    instance: str = "",
+    project_root: str = "",
+    scene: str = "",
 ) -> dict:
     ok, reason = check_tool(name, policy)
     if not ok:
         raise RuntimeError("refused %s: %s. Use named vrc_* after gate.py begin." % (name, reason))
+    target_url = local_url(url or mcp_url())
+    route_args = arguments
     if not skip_lease:
         who = (avatar or "").strip().lower()
         if not who:
             raise RuntimeError("tools/call needs avatar for JOB lease")
-        held = require_http(load_job(who), resolve_holder(holder))
+        if who in {".", ".."} or any(ch in who for ch in "/\\:"):
+            raise RuntimeError("invalid avatar map id")
+        initial_job = copy.deepcopy(load_job(who))
+        held = require_http(initial_job, resolve_holder(holder))
         if held:
             raise RuntimeError(held)
-    _, sid = _session(timeout=min(30, timeout), url=url)
-    result, _ = _post(
+        registered = load_policy_file(Path(__file__).resolve().parent / who / "POLICY.json")
+        if registered is None or validate_policy(who, registered):
+            raise RuntimeError("MCP_MAP_POLICY_REQUIRED")
+        if policy is not None and policy != registered:
+            raise RuntimeError("MCP_POLICY_OVERRIDE_REFUSED")
+        ok, reason = check_tool(name, registered)
+        if not ok:
+            raise RuntimeError("refused: " + reason)
+        if not instance or not project_root or not scene:
+            raise RuntimeError("MCP_ROUTE_REQUIRED: pass --instance, --project-root, --scene")
+        route_args = routed_arguments(arguments, instance, registered["unity_root_name"])
+    # skip_lease is a fixture seam, never exposed as a CLI switch.
+    _, sid = _session(timeout=min(30, timeout), url=target_url)
+    if not skip_lease:
+        bind_verified(_post, sid=sid, url=target_url, timeout=timeout,
+                      instance=instance, project_root=project_root, scene=scene)
+        # Recheck both ownership and its identity: a new lease can be valid but
+        # belong to a different slice after a reset by the same holder.
+        current_job = load_job(who)
+        held = require_http(current_job, resolve_holder(holder))
+        if held:
+            raise RuntimeError(held)
+        if (current_job.get('lease') != initial_job.get('lease')
+                or current_job.get('open_slice') != initial_job.get('open_slice')):
+            raise RuntimeError('MCP_LEASE_CHANGED')
+        if load_policy_file(Path(__file__).resolve().parent / who / 'POLICY.json') != registered:
+            raise RuntimeError('MCP_POLICY_CHANGED')
+    result, returned_sid = _post(
         {
             "jsonrpc": "2.0",
             "id": 2,
             "method": "tools/call",
-            "params": {"name": name, "arguments": arguments},
+            "params": {"name": name, "arguments": route_args},
         },
         sid,
         timeout=timeout,
-        url=url,
+        url=target_url,
     )
+    if not skip_lease:
+        if returned_sid != sid:
+            raise RuntimeError("MCP_SESSION_CHANGED")
+        tool_object(result)
     return result
 
 
@@ -223,7 +269,7 @@ def main() -> int:
     if len(sys.argv) < 2:
         print(
             "usage: unity_mcp_call.py list\n"
-            "       unity_mcp_call.py <vrc_tool> <args.json> --avatar <id> [--holder H] [--policy POLICY.json]",
+            "       unity_mcp_call.py <vrc_tool> <args.json> --avatar <id> [--holder H] [--policy POLICY.json] --instance Name@hash16 --project-root PATH --scene Assets/SCENE.unity",
             file=sys.stderr,
         )
         return 2
@@ -233,6 +279,9 @@ def main() -> int:
         policy_path = _take_opt(argv, "--policy")
         avatar = _take_opt(argv, "--avatar").strip().lower()
         holder = _take_opt(argv, "--holder")
+        instance = _take_opt(argv, "--instance")
+        project_root = _take_opt(argv, "--project-root")
+        scene = _take_opt(argv, "--scene")
     except RuntimeError as ex:
         print("error:", ex, file=sys.stderr)
         return 2
@@ -258,6 +307,9 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
+    if avatar in {".", ".."} or any(ch in avatar for ch in "/\\:"):
+        print("error: invalid avatar map id", file=sys.stderr)
+        return 2
     held = require_http(load_job(avatar), resolve_holder(holder))
     if held:
         print("error:", held, file=sys.stderr)
@@ -267,7 +319,8 @@ def main() -> int:
         return 2
     try:
         arguments = _load_arguments(argv[0])
-        out = call_tool(cmd, arguments, policy=policy, avatar=avatar, holder=holder)
+        out = call_tool(cmd, arguments, policy=policy, avatar=avatar, holder=holder,
+                        instance=instance, project_root=project_root, scene=scene)
     except Exception as ex:
         print("error:", ex, file=sys.stderr)
         return 2

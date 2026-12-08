@@ -345,75 +345,152 @@ CONTENT_SECRET_RE = re.compile(
 
 
 
+
+BANNED_EXT.update({ext: 'binary/archive payload' for ext in
+                   ('.exe','.dll','.zip','.7z','.pyc','.pyd','.tar','.gz')})
+BANNED_NAME_RE = re.compile(
+    r'(?:^owner\.md$|^local\.json$|^\.mcp\.json$|^\.env(?:\.|$)'
+    r'|^id_(?:rsa|ed25519)(?:\.|$)|\.(?:pem|key)$'
+    r'|^(?:secrets?|credentials?|tokens|passwords?)(?:[_.-]|$))', re.I)
+PRIVATE_ID_RE = re.compile(r'\bavtr_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b',re.I)
+HOME_PATH_RE = re.compile(
+    r'(?:[A-Za-z]:[\\/]+Users[\\/]+|/(?:home|Users)/)'
+    r'([A-Za-z0-9_.-]+)[\\/]', re.I)
+SYNTHETIC_USERS = {'example','user','username','your_name','yourname','test','fixture'}
+MAX_BLOB = 16*1024*1024
+
+
 def _git(repo, *args):
-    rc, out = _run(["git", "-C", repo] + list(args), timeout=30)
-    return rc, out
+    try:
+        p = subprocess.run(['git','-C',str(repo),*args],capture_output=True,
+                           timeout=30,encoding='utf-8',errors='strict')
+        return p.returncode, p.stdout if p.returncode == 0 else p.stderr
+    except (OSError,subprocess.TimeoutExpired,UnicodeError):
+        return None,''
 
 
-def privacy_sanitize(repo, include_untracked=False, deep=True):
-    """Check staged bytes, not working-tree lookalikes. Failure is never clean.
+def _private_path(rel):
+    parts=rel.replace('\\','/').lower().split('/')
+    if parts[0] in {'receipts','reports','projects','archive','inbox','vendors'}:
+        return True
+    if parts[0]=='notes' and '/'.join(parts)!='notes/index.md': return True
+    if parts[0]=='maps' and len(parts)>2 and parts[1] not in {'templates','library'}:
+        return True
+    if '/'.join(parts) in {'.cursor/mcp.json','mcp/local.mcp.json'}: return True
+    if parts[0]=='maps' and len(parts)>2 and parts[1]=='library' and parts[2] in {'catalog.json','notes.json','library.md','seed.json'}:
+        return True
+    return False
 
-    The deep flag remains accepted for compatibility; contents are always scanned.
-    This is a heuristic publication check, not a guarantee of legal/privacy safety.
+
+def _blob(repo, oid):
+    rc,size = _git(repo,'cat-file','-s',oid)
+    if rc != 0 or not size.strip().isdigit() or int(size)>MAX_BLOB:
+        raise ValueError('unreadable/oversized Git blob')
+    try:
+        p=subprocess.run(['git','-C',str(repo),'cat-file','blob',oid],capture_output=True,timeout=30)
+    except (OSError,subprocess.TimeoutExpired) as exc:
+        raise ValueError('cannot read Git blob') from exc
+    if p.returncode or len(p.stdout)>MAX_BLOB: raise ValueError('cannot inspect complete Git blob')
+    return p.stdout
+
+
+def _revision(repo, value):
+    if not isinstance(value,str) or not value or value.startswith('-'):
+        raise ValueError('invalid revision')
+    rc,sha=_git(repo,'rev-parse','--verify',value+'^{commit}')
+    if rc != 0 or not re.fullmatch(r'[0-9a-f]{40,64}',sha.strip()):
+        raise ValueError('revision does not resolve to a commit')
+    return sha.strip()
+
+
+def privacy_sanitize(repo, include_untracked=False, deep=True, treeish=None, base_ref=None):
+    """Inspect actual staged/tree/range bytes. An empty index is not a history audit.
+
+    Path/content checks are heuristic, not licensing or complete privacy proof.
+    --deep is retained for compatibility; all text is scanned by default.
     """
-    rc, out = _git(repo, "rev-parse", "--is-inside-work-tree")
-    if rc != 0 or out.strip() != "true":
-        emit("FAIL", "privacy", "Cannot establish a Git worktree.")
-        return 1
-    rc, out = _git(repo, "diff", "--cached", "--name-only", "--diff-filter=ACMRT", "-z")
-    if rc != 0:
-        emit("FAIL", "privacy", "Cannot enumerate staged changes.")
-        return 1
-    staged = [p for p in out.split("\0") if p]
-    untracked = []
-    if include_untracked:
-        rc, out = _git(repo, "ls-files", "--others", "--exclude-standard", "-z")
-        if rc != 0:
-            emit("FAIL", "privacy", "Cannot enumerate untracked files.")
-            return 1
-        untracked = [p for p in out.split("\0") if p and p not in staged]
-    files = staged + untracked
-    if not files:
-        emit("SKIP", "privacy", "No added/modified staged files; no whole-tree or history audit was performed.")
-        return 0
-    violations = 0
-    root = Path(repo).resolve()
-    for rel in files:
-        base = os.path.basename(rel); ext = os.path.splitext(base)[1].lower()
-        reasons = []
-        if ext in BANNED_EXT or ext in REVIEW_EXT:
-            reasons.append("model/scene/source asset requires exclusion from this public template")
-        if BANNED_NAME_RE.search(base) or BANNED_DIR_RE.search(rel):
-            reasons.append("personal overlay, credential, or paid-asset path")
-        if rel in staged:
-            rc, mode = _git(repo, "ls-files", "--stage", "--", rel)
-            if rc != 0 or not mode.startswith(("100644 ", "100755 ")):
-                reasons.append("unsupported or unreadable index entry")
-                content = ""
-            else:
-                rc, content = _git(repo, "show", ":" + rel)
-                if rc != 0:
-                    reasons.append("staged content could not be read")
-                    content = ""
+    rc,out=_git(repo,'rev-parse','--is-inside-work-tree')
+    if rc != 0 or out.strip()!='true':
+        emit('FAIL','privacy','Cannot establish a Git worktree.'); return 1
+    if (treeish is not None and base_ref is not None) or (include_untracked and (treeish is not None or base_ref is not None)):
+        emit('FAIL','privacy','Select one scope: staged/untracked, committed tree, or commit range.'); return 1
+    entries=[]; scope='staged'
+    try:
+        if treeish is not None or base_ref is not None:
+            if base_ref is not None:
+                base,tip=_revision(repo,base_ref),_revision(repo,'HEAD')
+                rc,_=_git(repo,'merge-base','--is-ancestor',base,tip)
+                if rc != 0: raise ValueError('base must be an ancestor of HEAD')
+                rc,out=_git(repo,'rev-list','--reverse',base+'..'+tip)
+                if rc != 0: raise ValueError('cannot enumerate commit range')
+                commits=out.splitlines();scope='commit_range'
+                if len(commits)>500: raise ValueError('range exceeds 500-commit bound')
+            else: commits=[_revision(repo,treeish)];scope='committed_tree'
+            seen=set()
+            for commit in commits:
+                rc,out=_git(repo,'ls-tree','-r','-z','--full-tree',commit)
+                if rc != 0: raise ValueError('cannot enumerate committed tree')
+                for record in out.split('\0'):
+                    if not record: continue
+                    meta,rel=record.split('\t',1);mode,kind,oid=meta.split()
+                    key=(rel,oid)
+                    if key not in seen:
+                        entries.append((rel,mode,oid));seen.add(key)
         else:
-            target = root / rel
+            rc,out=_git(repo,'diff','--cached','--name-only','--diff-filter=ACMRT','-z')
+            if rc != 0: raise ValueError('cannot enumerate staged changes')
+            names=[p for p in out.split('\0') if p]
+            rc,out=_git(repo,'ls-files','--stage','-z')
+            if rc != 0: raise ValueError('cannot read index entries')
+            index={}
+            for record in out.split('\0'):
+                if not record: continue
+                meta,rel=record.split('\t',1);mode,oid,stage=meta.split()
+                if stage!='0': raise ValueError('unmerged index entry')
+                index[rel]=(mode,oid)
+            for rel in names:
+                if rel not in index: raise ValueError('staged path missing from index')
+                entries.append((rel,*index[rel]))
+            if include_untracked:
+                rc,out=_git(repo,'ls-files','--others','--exclude-standard','-z')
+                if rc != 0: raise ValueError('cannot enumerate untracked files')
+                entries.extend((rel,'untracked',None) for rel in out.split('\0') if rel and rel not in names)
+    except (ValueError,TypeError) as exc:
+        emit('FAIL','privacy',str(exc));return 1
+    if not entries:
+        emit('SKIP','privacy',f'No entries in {scope} scope; not a whole-history safety claim.');return 0
+    if len(entries)>10000:
+        emit('FAIL','privacy','More than 10000 entries; split the review scope.');return 1
+    violations=0;total=0;root=Path(repo).resolve()
+    for rel,mode,oid in entries:
+        reasons=[];base=rel.replace('\\','/').rsplit('/',1)[-1];ext=Path(base).suffix.lower()
+        if ext in BANNED_EXT or ext in REVIEW_EXT: reasons.append('model/scene/binary/archive payload')
+        if _private_path(rel) or BANNED_NAME_RE.search(base) or BANNED_DIR_RE.search(rel):
+            reasons.append('private overlay or credential/paid-asset path')
+        if mode not in {'100644','100755','untracked'}:
+            reasons.append('unsupported link/submodule/index mode')
+        else:
             try:
-                if target.is_symlink() or not target.resolve().is_relative_to(root):
-                    raise ValueError("unsafe path")
-                if target.stat().st_size > 16 * 1024 * 1024:
-                    raise ValueError("too large")
-                content = target.read_text(encoding="utf-8")
-            except (OSError, ValueError, UnicodeError):
-                reasons.append("untracked content could not be fully inspected")
-                content = ""
-        if len(content) > 16 * 1024 * 1024:
-            reasons.append("content exceeds inspection limit; explicit review required")
-        elif CONTENT_SECRET_RE.search(content):
-            reasons.append("possible secret in published bytes (value redacted)")
+                if oid is not None: payload=_blob(repo,oid)
+                else:
+                    f=root/rel
+                    if f.is_symlink() or not f.resolve().is_relative_to(root) or f.stat().st_size>MAX_BLOB:
+                        raise ValueError('unsafe or oversized untracked file')
+                    payload=f.read_bytes()
+                total+=len(payload)
+                if total>64*1024*1024: raise ValueError('aggregate inspection limit exceeded')
+                if b'\0' in payload: raise ValueError('binary text cannot be verified')
+                text=payload.decode('utf-8-sig')
+                if CONTENT_SECRET_RE.search(text): reasons.append('possible secret (value redacted)')
+                if PRIVATE_ID_RE.search(text): reasons.append('private Avatar identifier (value redacted)')
+                if any(m.group(1).lower() not in SYNTHETIC_USERS for m in HOME_PATH_RE.finditer(text)):
+                    reasons.append('personal home path (value redacted)')
+            except (OSError,UnicodeError,ValueError):
+                reasons.append('content could not be fully inspected')
         if reasons:
-            violations += 1
-            emit("FAIL", "privacy.file", rel + " -- " + "; ".join(reasons))
-    emit("FAIL" if violations else "PASS", "privacy", f"{len(files)} added/modified files inspected; {violations} flagged. Heuristic only; manual review remains required.")
+            violations+=1;emit('FAIL','privacy.file',rel+' -- '+'; '.join(reasons))
+        if total>64*1024*1024: break
+    emit('FAIL' if violations else 'PASS','privacy',f'{len(entries)} entries in {scope}; {violations} flagged. Heuristic only; manual rights/privacy review remains required.')
     return violations
 
 
@@ -434,6 +511,8 @@ def main(argv=None):
     ap.add_argument("--untracked", action="store_true", help="also audit untracked files")
     ap.add_argument("--deep", action="store_true", help="compatibility flag; content inspection is always enabled")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
+    ap.add_argument('--treeish', help='Audit all blobs in one committed revision')
+    ap.add_argument('--base-ref', help='Audit every new commit tree from an ancestor through HEAD, including transient deleted files')
     args = ap.parse_args(argv)
 
     any_action = any([args.check, args.detect_unity, args.detect_blender,
@@ -451,7 +530,7 @@ def main(argv=None):
         check_blender()
         check_mcp()
         violations = privacy_sanitize(os.path.abspath(args.repo),
-                                      include_untracked=args.untracked, deep=args.deep)
+                                      include_untracked=args.untracked, deep=args.deep, treeish=args.treeish, base_ref=args.base_ref)
         hard_fail += violations
     else:
         if args.detect_unity:
@@ -472,7 +551,7 @@ def main(argv=None):
             check_mcp()
         if args.verify_privacy_sanitize:
             hard_fail += privacy_sanitize(os.path.abspath(args.repo),
-                                          include_untracked=args.untracked, deep=args.deep)
+                                          include_untracked=args.untracked, deep=args.deep, treeish=args.treeish, base_ref=args.base_ref)
 
     render(args.json)
 

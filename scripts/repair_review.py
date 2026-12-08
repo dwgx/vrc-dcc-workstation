@@ -9,19 +9,23 @@ import argparse
 import ast
 import json
 import math
+import re
 from pathlib import Path, PureWindowsPath
 import sys
 
 
 def number(value):
-    return type(value) in (int, float) and math.isfinite(value) and value >= 0
+    try:
+        return type(value) in (int, float) and math.isfinite(value) and value >= 0
+    except OverflowError:
+        return False
 
 
 def integer(value, positive=False):
     return type(value) is int and value >= (1 if positive else 0)
 
 
-def review_fit(data, depth_tolerance_mm=0.05):
+def review_fit(data, depth_tolerance_mm=0.05, contract=None):
     findings = []
     def add(code, message, subject='', severity='error'):
         findings.append(dict(code=code, severity=severity, subject=subject, message=message))
@@ -62,6 +66,9 @@ def review_fit(data, depth_tolerance_mm=0.05):
             add('INVALID_STRAIN', 'Raw edge strain is invalid.', name)
         elif number(raw) and number(limit) and raw > limit:
             add('RAW_STRAIN_REVIEW', 'Inspect local edges; a percentile can hide severe local distortion.', name, 'warning')
+        macro, percentile = row.get('edge_strain_macro_max_pct'), row.get('edge_strain_p95_pct')
+        if number(raw) and number(macro) and raw < macro:
+            add('INCONSISTENT_STRAIN', 'Raw maximum cannot be below the macro maximum.', name)
         total = row.get('verts')
         if not integer(total, positive=True):
             add('INVALID_OBJECT', 'Positive integer vertex count is required.', name)
@@ -82,7 +89,9 @@ def review_fit(data, depth_tolerance_mm=0.05):
                     valid = False; continue
                 if deep > pen or pen > count or (integer(total, positive=True) and count > total):
                     valid = False
-                if pen == 0 and depth > 0:
+                if (pen == 0) != (depth == 0):
+                    valid = False
+                if 'pose' in frame and frame['pose'] != pose:
                     valid = False
             if not valid:
                 add('INVALID_MEASUREMENT', 'Require finite depths and 0 <= deep <= penetrations <= positive coverage <= vertices.', subject)
@@ -103,12 +112,62 @@ def review_fit(data, depth_tolerance_mm=0.05):
     if not poses_checked:
         add('NO_VALID_POSES', 'No comparable pose was successfully measured.')
     add('IDENTITY_AND_VISUAL_PROOF_REQUIRED', 'Matching counts do not prove vertex correspondence. Confirm current generated renderer, shapes, units, visibility, hold-out poses and actual runtime separately.', severity='warning')
+    contract_errors = check_fit_contract(data, contract) if contract is not None else []
+    for message in contract_errors:
+        add('TASK_CONTRACT_MISMATCH', message)
     errors = sum(x['severity'] == 'error' for x in findings)
     return {'schema_version': 1, 'scope': 'offline_fit_report_invariants',
             'verdict': 'DO_NOT_PROMOTE' if errors else 'MEASUREMENT_REVIEW_ONLY',
             'avatar_accepted': False, 'promotion_authorized': False,
             'objects_seen': len(seen), 'poses_checked': poses_checked,
+            'contract_verified': contract is not None and not contract_errors and not errors,
+            'contract_note': 'Declared sample hashes are compared, not independently measured. No contract means pose completeness and coverage policy were not checked.',
             'depth_tolerance_mm': depth_tolerance_mm, 'errors': errors, 'findings': findings}
+
+
+def check_fit_contract(data, contract):
+    """Compare against a separate task contract, never infer it from surviving rows."""
+    errors = []
+    if not isinstance(contract, dict) or type(contract.get('schema_version')) is not int or contract['schema_version'] != 1:
+        return ['Unsupported task contract.']
+    def names(values, nonempty=False):
+        return (isinstance(values, list) and (bool(values) or not nonempty)
+                and all(isinstance(x, str) and x.strip() for x in values)
+                and len(set(values)) == len(values))
+    required = contract.get('required_poses')
+    objects = contract.get('required_objects', [])
+    coverage = contract.get('min_coverage_ratio')
+    raw_limit = contract.get('max_raw_strain_pct')
+    identity = contract.get('require_sample_identity')
+    if not names(required, True) or not names(objects):
+        return ['Required poses/objects must be unique named lists; poses cannot be empty.']
+    if not number(coverage) or not 0 < coverage <= 1 or not number(raw_limit) or type(identity) is not bool:
+        return ['Require coverage in (0,1], finite raw-strain limit and explicit sample-identity policy.']
+    rows = data.get('results', []) if isinstance(data, dict) else []
+    rows = [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+    actual = {r.get('object') for r in rows if isinstance(r.get('object'), str)}
+    if not set(objects).issubset(actual): errors.append('Required object measurements are missing.')
+    for row in rows:
+        name = row.get('object', '?'); total = row.get('verts')
+        raw = row.get('edge_strain_raw_max_pct')
+        if not number(raw) or raw > raw_limit:
+            errors.append(f'{name}: missing or excessive raw strain.')
+        before, after = row.get('before'), row.get('after')
+        if not isinstance(before, dict) or not isinstance(after, dict):
+            errors.append(f'{name}: missing before/after poses.'); continue
+        if not set(required).issubset(before) or not set(required).issubset(after):
+            errors.append(f'{name}: required pose is missing on one or both sides.')
+        for pose in set(before) & set(after):
+            a,b=before[pose],after[pose]
+            if not isinstance(a,dict) or not isinstance(b,dict):
+                errors.append(f'{name}/{pose}: invalid frame.'); continue
+            if not integer(total,True) or any(not integer(f.get('measured_verts'),True) or f['measured_verts']/total < coverage for f in (a,b)):
+                errors.append(f'{name}/{pose}: required coverage not met.')
+            if identity:
+                ah,bh=a.get('sample_ids_sha256'),b.get('sample_ids_sha256')
+                if not isinstance(ah,str) or not re.fullmatch(r'[0-9a-f]{64}',ah) or ah != bh:
+                    errors.append(f'{name}/{pose}: sample identity missing or changed.')
+    return errors
 
 
 def review_lesson(data, repo):
@@ -139,8 +198,17 @@ def review_lesson(data, repo):
         else:
             try:
                 tree = ast.parse(target.read_text(encoding='utf-8-sig'))
-                name = regression.get('test_name', '').rsplit('.', 1)[-1]
-                if not name.startswith('test_') or not any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name for node in ast.walk(tree)):
+                name = regression.get('test_name')
+                parts = name.split('.') if isinstance(name, str) else []
+                nodes = tree.body
+                found = bool(parts) and parts[-1].startswith('test_')
+                for index, part in enumerate(parts):
+                    kind = (ast.FunctionDef, ast.AsyncFunctionDef) if index == len(parts)-1 else (ast.ClassDef,)
+                    hits = [n for n in nodes if isinstance(n,kind) and n.name == part]
+                    if len(hits) != 1:
+                        found = False; break
+                    nodes = getattr(hits[0], 'body', [])
+                if not found:
                     errors.append('Named regression test is not present in that file.')
             except (OSError, SyntaxError, UnicodeError):
                 errors.append('Regression source could not be parsed.')
@@ -172,6 +240,19 @@ def review_receipt(data):
         if normalized in ('error', 'exception') and value:
             failures.append({'path': path, 'reason': 'Nested error is present; inspect the original private receipt.'})
             recognized += 1
+        if normalized in ('exitcode', 'returncode'):
+            recognized += 1
+            if type(value) is not int:
+                gaps.append({'path':path,'reason':'Exit code is not an integer.'})
+            elif value != 0:
+                failures.append({'path':path,'reason':f'Nonzero process exit code: {value}.'})
+        if normalized in ('errors', 'failures') and isinstance(value, (list, dict)):
+            recognized += 1
+            if value:
+                failures.append({'path':path,'reason':'Nonempty failure collection; inspect original evidence.'})
+        if normalized == 'avataraccepted' and value is False:
+            recognized += 1
+            gaps.append({'path':path,'reason':'Avatar acceptance is explicitly absent; not an execution failure.'})
         if normalized in ('success', 'pass', 'accepted', 'ndmfprocessed') and type(value) is bool:
             recognized += 1
             if not value:
@@ -196,12 +277,15 @@ def review_receipt(data):
             state = value.upper()
             if state in ('PASS', 'OK', 'SUCCESS'):
                 recognized += 1
-            elif state in ('FAIL', 'FAILED', 'ERROR', 'REJECTED'):
+            elif state in ('FAIL', 'FAILED', 'ERROR', 'REJECTED', 'PREPROCESS_FAILED', 'DO_NOT_PROMOTE', 'CHECK_FAILURES_FOUND', 'INVALID_INPUT'):
                 recognized += 1
                 failures.append({'path': path, 'reason': 'Nested status is '+state+'.'})
             elif state in ('BLOCKED', 'NOT_RUN', 'SKIPPED', 'AUDIT_ONLY', 'UNKNOWN'):
                 recognized += 1
                 gaps.append({'path': path, 'reason': 'Nested status is '+state+'.'})
+            else:
+                recognized += 1
+                gaps.append({'path': path, 'reason': 'Unclassified or review-only status: '+state+'.'})
         if isinstance(value, dict):
             stack.extend((path+'.'+str(k), v, str(k)) for k, v in value.items())
         elif isinstance(value, list):
@@ -220,12 +304,18 @@ def main(argv=None):
     parser.add_argument('mode', choices=('fit', 'lesson', 'receipt'))
     parser.add_argument('report', type=Path)
     parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument('--contract', type=Path, help='Independent fit task contract; never inferred from exporter output')
     args = parser.parse_args(argv)
     try:
         if args.report.stat().st_size > 16*1024*1024:
             raise ValueError('Report exceeds 16 MiB read limit.')
         data = json.loads(args.report.read_text(encoding='utf-8-sig'))
-        result = review_fit(data) if args.mode == 'fit' else review_lesson(data, args.repo) if args.mode == 'lesson' else review_receipt(data)
+        task_contract = None
+        if args.contract:
+            if args.mode != 'fit': raise ValueError('--contract is only supported for fit mode.')
+            if args.contract.stat().st_size > 1024*1024: raise ValueError('Contract exceeds 1 MiB.')
+            task_contract = json.loads(args.contract.read_text(encoding='utf-8-sig'))
+        result = review_fit(data, contract=task_contract) if args.mode == 'fit' else review_lesson(data, args.repo) if args.mode == 'lesson' else review_receipt(data)
     except (OSError, ValueError, TypeError, RecursionError, OverflowError) as exc:
         result = {'verdict': 'INVALID_INPUT', 'error': str(exc), 'avatar_accepted': False, 'promotion_authorized': False}
     print(json.dumps(result, ensure_ascii=True, allow_nan=False, indent=2))

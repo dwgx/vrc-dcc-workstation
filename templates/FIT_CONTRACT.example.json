@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "required_poses": [
+    "rest",
+    "sit",
+    "squat"
+  ],
+  "required_objects": [
+    "example-stocking"
+  ],
+  "min_coverage_ratio": 1.0,
+  "require_sample_identity": true,
+  "max_raw_strain_pct": 15.0,
+  "note": "Synthetic example only. Establish appropriate poses, objects and thresholds from the task before measuring; never copy these as a universal garment policy."
+}

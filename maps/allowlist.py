@@ -22,6 +22,7 @@ AVATAR_PREFIX = "vrc_"
 WORLD_PREFIX = "world_"
 # Prefix is not a ship bit. S01-c may add world_probe only after an authorized Worlds Editor.
 IMPLEMENTED_WORLD = frozenset()
+IMPLEMENTED_AVATAR = frozenset(['vrc_audit', 'vrc_clip_missing_paths', 'vrc_dangling_params', 'vrc_leftover_menu', 'vrc_ma_wiring', 'vrc_ot_inventory', 'vrc_pose_bounds', 'vrc_prefab_identity'])
 
 
 def _names(policy: dict | None, key: str) -> list[str]:
@@ -78,33 +79,28 @@ def check_tool(
     denied = deny_reason(n, d)
     if denied:
         return False, denied
-    disabled = set(_names(policy, "disable_mcp_tools"))
-    if n in disabled:
+    if d not in {"avatar", "world"}:
+        return False, "unknown product domain"
+    if policy is not None and not isinstance(policy, dict):
+        return False, "invalid POLICY"
+    for key in ("disable_mcp_tools", "allow_mcp_tools"):
+        raw = (policy or {}).get(key)
+        if raw is not None and (
+            not isinstance(raw, list)
+            or any(not isinstance(v, str) or not v.strip() for v in raw)
+        ):
+            return False, "invalid POLICY " + key
+    disabled = {_norm(x) for x in _names(policy, "disable_mcp_tools")}
+    if _norm(n) in disabled:
         return False, "POLICY disable_mcp_tools %r" % n
-    allow = _names(policy, "allow_mcp_tools")
+    shipped = IMPLEMENTED_WORLD if d == "world" else IMPLEMENTED_AVATAR
     prefix = WORLD_PREFIX if d == "world" else AVATAR_PREFIX
-
-    def _world_shipped() -> tuple[bool, str] | None:
-        if d != "world":
-            return None
-        if n not in IMPLEMENTED_WORLD:
-            return False, "world_* not implemented (S01-c ships world_probe only)"
-        return None
-
+    if n not in shipped:
+        return False, prefix + " tool not implemented in station registry"
+    allow = _names(policy, "allow_mcp_tools")
     if allow:
+        if any(x not in shipped for x in allow):
+            return False, "POLICY allow_mcp_tools contains unimplemented tool"
         if n not in allow:
             return False, "not on POLICY allow_mcp_tools"
-        if not n.startswith(prefix):
-            return False, "allow_mcp_tools is still %s* only" % prefix
-        blocked = _world_shipped()
-        if blocked:
-            return blocked
-        return True, "allow_mcp_tools"
-    if n.startswith(prefix):
-        blocked = _world_shipped()
-        if blocked:
-            return blocked
-        return True, "%s prefix" % prefix.rstrip("_")
-    if d == "world":
-        return False, "not a named world_* tool"
-    return False, "not a named vrc_* tool"
+    return True, "implemented station tool"
