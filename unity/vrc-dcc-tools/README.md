@@ -4,24 +4,11 @@ Named 改模 MCP tools on the **existing** CoplayDev HTTP server (`http://127.0.
 
 Requires Unity **2022.3**, CoplayDev `com.coplaydev.unity-mcp`, Modular Avatar, VRChat Avatars SDK. `AutoRegister=true`, Group `core`.
 
-Works for **any** avatar Unity project that imports this package. Per-body overlay: `maps/<avatar>/POLICY.json` copied to `Assets/VrcDcc/POLICY.json`.
+Requires a verified avatar project, compatible installed dependencies and an explicit per-avatar overlay. See the [transactional installer](../../docs/INSTALL_TRANSACTION.md); preview the exact target with the Editor closed, and apply only within the owner's authorization. It changes manifest/POLICY bytes only, not client configuration.
 
-## Install (Unity window only)
+After import and compilation, use the existing provider's explicit project-scoped connection. This DCC package does not start MCP on load or change EditorPrefs. Inspect the provider's own startup/configuration behavior separately; do not authorize an automatic global client rewrite. Discover the actual named tools and verify project, scene and descriptor before using them.
 
-Home / station cwd must **not** write the Unity tree. In the **avatar Unity** Cursor chat:
-
-```
-powershell -File <station>/scripts/install-vrc-dcc-tools.ps1
-```
-
-That adds `file:` `com.vrc-dcc.tools` to `Packages/manifest.json`, copies POLICY, and a `.cursor/rules` pointer. Then:
-
-1. Wait Unity compile
-2. Window → MCP for Unity → Start (wizard: **Skip**)
-3. Cursor Reload Window
-4. `GetDynamicTools` once — expect `vrc_audit` … `vrc_leftover_menu`
-
-Manual fallback: Package Manager → Add package from disk → `unity/vrc-dcc-tools/package.json`.
+For reproducible Editor/MA/NDMF evidence, see [runtime fixture](../../docs/RUNTIME_FIXTURE.md).
 
 ## Tools
 
@@ -36,7 +23,7 @@ Manual fallback: Package Manager → Add package from disk → `unity/vrc-dcc-to
 | `vrc_pose_bounds` | BakeMesh vs Humanoid bone; wrist `dRH≈0`; weight-0 ParentConstraint |
 | `vrc_leftover_menu` | MenuItem / OT / MA param after Owner hand-delete (`POLICY leftover_needles`) |
 
-None of these Instantiate. POLICY `disable_mcp_tools` (default `execute_code`, `execute_csharp`) is applied on Editor load via CoplayDev `EditorPrefs`. Station `unity_mcp_call.py` also refuse-closes non-`vrc_*` names.
+None of these instantiate a wardrobe prefab. The station HTTP client applies the exact shipped tool registry and local POLICY allow/deny rules; these are not a global access-control filter for provider-native calls. The Editor handlers check the selected descriptor and active scene, reject conflicting identity arguments, and refresh changed POLICY content. Prefab token/hips checks are advisory identity evidence, never fitting approval.
 
 ## Python (station, no Unity write)
 

@@ -113,6 +113,11 @@ Exit 2 reports failures or evidence gaps; inspect their paths and scope. Exit 0
 is only `RECORD_REVIEW_ONLY`, not execution proof. Unknown schemas are not silently
 accepted. This reader is diagnostic and does not change the existing build gate.
 
+For a source change to an Editor handler or wardrobe generation route, use the
+[real Editor fixture](RUNTIME_FIXTURE.md) if compatible local dependencies are
+available. Keep synthetic generated behavior separate from the owner's actual
+avatar and from VRChat client behavior.
+
 The owner reporting the defect again reopens that experience question. Keep
 previous successes and determine the exact tested version; do not conclude
 that every feature is broken, or dismiss the user because an offline test passed.

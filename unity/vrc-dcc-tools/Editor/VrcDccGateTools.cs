@@ -22,7 +22,7 @@ namespace VrcDcc.Tools.Editor
             public string prefabPath { get; set; }
             [ToolParameter("Expected Hips world Y. Empty = POLICY expected_hips_y.", Required = false)]
             public float? expectedHipsY { get; set; }
-            [ToolParameter("Hips Y slack.", Required = false, DefaultValue = "0.05")]
+            [ToolParameter("Optional Hips Y slack; cannot relax configured tolerance.", Required = false)]
             public float? hipsSlack { get; set; }
         }
 
@@ -33,8 +33,8 @@ namespace VrcDcc.Tools.Editor
 
         static object Handle(JObject p)
         {
-            if (VrcDccPolicy.IsInvalid)
-                return new ErrorResponse("POLICY_INVALID", new { error = VrcDccPolicy.InvalidReason, instantiate = false });
+            var identityError = VrcDccCommon.NeedAvatar(p, out var av);
+            if (identityError != null) return identityError;
             var path = VrcDccCommon.Param(p, "prefabPath", "path", "");
             if (VrcDccPolicy.RequirePrefabPath && string.IsNullOrEmpty(path))
             {
@@ -45,8 +45,13 @@ namespace VrcDcc.Tools.Editor
                 });
             }
             var token = VrcDccCommon.Param(p, "requireContains", "token", "");
-            if (string.IsNullOrEmpty(token))
-                token = VrcDccPolicy.BodyToken;
+            var configuredToken = VrcDccPolicy.BodyToken;
+            if (!string.IsNullOrEmpty(configuredToken) && !string.IsNullOrEmpty(token) &&
+                !string.Equals(token, configuredToken, StringComparison.OrdinalIgnoreCase))
+                return new ErrorResponse("PREFAB_POLICY_TOKEN_MISMATCH", new { instantiate = false });
+            if (string.IsNullOrEmpty(token)) token = configuredToken;
+            if (string.IsNullOrWhiteSpace(token))
+                return new ErrorResponse("PREFAB_BODY_TOKEN_REQUIRED", new { instantiate = false });
             token = (token ?? "").ToLowerInvariant();
             var hits = new List<object>();
             var tokenHits = 0;
@@ -65,12 +70,11 @@ namespace VrcDcc.Tools.Editor
                      path.ToLowerInvariant().IndexOf(token) >= 0;
             if (ok) tokenHits++;
             hits.Add(new { path, name = obj.name, ok });
-            var hipsY = -1f;
-            var av = VrcDccCommon.FindAvatar(VrcDccCommon.AvatarName(p));
+            float? hipsY = null;
             if (av != null)
             {
                 var anim = av.GetComponent<Animator>();
-                var hips = anim != null ? anim.GetBoneTransform(HumanBodyBones.Hips) : null;
+                var hips = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Hips) : null;
                 if (hips != null) hipsY = hips.position.y;
             }
             if (tokenHits == 0)
@@ -84,15 +88,32 @@ namespace VrcDcc.Tools.Editor
                     note = "wear_fusion / library row is not fitted. Do not Instantiate."
                 });
             }
-            float? expected = null;
-            if (p != null && p["expectedHipsY"] != null)
-                expected = p.Value<float>("expectedHipsY");
-            else if (VrcDccPolicy.Current != null)
-                expected = VrcDccPolicy.Current.expected_hips_y;
-            if (expected != null && hipsY >= 0f)
+            var config = VrcDccPolicy.Current;
+            float? expected = config.expected_hips_y;
+            var slack = config.hips_slack;
+            var requestedY = p?["expectedHipsY"];
+            var requestedSlack = p?["hipsSlack"];
+            if (requestedY != null && requestedY.Type != JTokenType.Null)
             {
-                var slack = VrcDccCommon.ParamFloat(p, "hipsSlack", VrcDccPolicy.Current != null ? VrcDccPolicy.Current.hips_slack : 0.05f);
-                if (Mathf.Abs(hipsY - expected.Value) > slack)
+                if (!VrcDccPolicy.TryFiniteFloat(requestedY, out var requested))
+                    return new ErrorResponse("HIPS_POLICY_INVALID", new { instantiate = false });
+                if (expected.HasValue && requested != expected.Value)
+                    return new ErrorResponse("HIPS_POLICY_OVERRIDE", new { instantiate = false });
+                expected = requested;
+            }
+            if (requestedSlack != null && requestedSlack.Type != JTokenType.Null)
+            {
+                if (!VrcDccPolicy.TryFiniteFloat(requestedSlack, out var requested) || requested < 0)
+                    return new ErrorResponse("HIPS_POLICY_INVALID", new { instantiate = false });
+                if (config.expected_hips_y.HasValue && requested > slack)
+                    return new ErrorResponse("HIPS_POLICY_OVERRIDE", new { instantiate = false });
+                slack = requested;
+            }
+            if (expected.HasValue)
+            {
+                if (!hipsY.HasValue || float.IsNaN(hipsY.Value) || float.IsInfinity(hipsY.Value))
+                    return new ErrorResponse("HIPS_UNMEASURED", new { instantiate = false });
+                if (Mathf.Abs(hipsY.Value - expected.Value) > slack)
                 {
                     return new ErrorResponse("HIPS_Y_MISMATCH", new
                     {
