@@ -65,7 +65,7 @@ def test_allowlist() -> None:
     bad4, _ = check_tool("vrc_upload_avatar")
     assert not bad4
     unpublished, _ = check_tool("vrc_unpublished_menu")
-    assert unpublished
+    assert not unpublished  # a prefix is not evidence that a tool is shipped
     exec_pref, _ = check_tool("vrc_execute_code")
     assert not exec_pref
     pol = {"disable_mcp_tools": ["vrc_audit"]}

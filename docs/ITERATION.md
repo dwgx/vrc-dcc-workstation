@@ -66,3 +66,7 @@ Promote a lesson the same way as [slice-loop.md](../skills/vrc-dcc/references/sl
 ## Never on the public base
 
 Secrets, SDK cookies, live `maps/<id>/`, USB `catalog.json`, a private fusion dump as the default example, agent Build & Publish, Unity 6 MCP on 2022.3, a second live Editor bridge.
+
+## 2026-12-08 source hardening
+
+The public client now ships strict provider routing and an exact eight-tool registry, not the private experimental solver set. Offline installation uses explicit identity and recovery receipts. Report contracts and committed-tree/range publication checks are executable safeguards, not Avatar acceptance. See [installation](INSTALL_TRANSACTION.md) and [repair-first](REPAIR_FIRST.md).

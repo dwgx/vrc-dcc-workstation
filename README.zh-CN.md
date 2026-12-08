@@ -67,7 +67,7 @@ python -B scripts/repair_review.py lesson templates/LESSON.example.json
 git clone https://github.com/dwgx/vrc-dcc-workstation.git
 cd vrc-dcc-workstation
 # 在 AI 客户端打开本文件夹。粘贴 docs/DROP_ON_AGENT.md，或说「初始化本 clone」。
-# Agent 必须先问完 templates/i18n/zh-CN/INIT_QUESTIONNAIRE.md，再 bootstrap.ps1 -Apply。
+# Agent 先复用已有答案，只确认安装问卷中缺失的重要选择，再执行已授权的 -Apply。
 powershell -File .\scripts\bootstrap.ps1
 powershell -File .\scripts\bootstrap.ps1 -Apply
 ```

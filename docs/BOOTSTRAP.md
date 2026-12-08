@@ -53,3 +53,5 @@ Copying a new installation is not transactional. If interrupted, inspect the
 partial target and complete/recover it deliberately, or choose a fresh empty
 target. The preservation tests exercise disposable directories on Windows and
 do not prove full archive packaging, live MCP connectivity or DCC behavior.
+
+Avatar Editor package installation is separate from station setup: use [explicit dry-run and rollback](INSTALL_TRANSACTION.md), not a basename-derived POLICY copy.

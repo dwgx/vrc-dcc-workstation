@@ -18,6 +18,7 @@ This is environment inventory, not Editor connectivity or avatar acceptance.
 Missing tools permit useful offline work. Use the installed project's supported
 versions; manifest defaults are dated suggestions, never a downgrade command.
 Discover named tools from the actual connected Editor before calling them.
+For an authorized install or migration, use [the transactional installer](INSTALL_TRANSACTION.md); do not overwrite a working setup.
 
 ## Pick a lane, not an entire replacement pipeline
 
@@ -74,6 +75,16 @@ For the optional Blender refit report shape (`params`, `results[].before/after`)
 ```sh
 python -B scripts/repair_review.py fit Reports/candidate-fit.json
 ```
+
+For a task-scoped comparison, establish an independent contract before running
+the solver. Adapt [FIT_CONTRACT.example.json](../templates/FIT_CONTRACT.example.json)
+to the actual body, intended poses and visible regions, then pass
+`--contract Reports/fit-contract.json`. It checks required objects/poses on both
+sides, minimum coverage, declared sample-identity hashes and a local raw-strain
+limit. Hash declarations are not independently measured correspondence. Legacy
+reports without a contract remain readable but `contract_verified` is false;
+they cannot establish completeness. Do not infer the contract from whichever
+measurements survived the solver.
 
 Exit 2 means `DO_NOT_PROMOTE` or invalid input. Exit 0 means only
 `MEASUREMENT_REVIEW_ONLY`. The checker rejects missing/changed coverage, mismatched
